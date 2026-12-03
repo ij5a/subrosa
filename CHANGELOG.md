@@ -4,6 +4,14 @@ All notable changes to subrosa are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.1] - 2026-12-03
+
+### Changed
+
+- The Rust toolchain moves to 1.100.1, and rusqlite moves to 0.43.
+- Other dependencies move to their latest versions that still build on Rust 1.89.
+- The monthly toolchain bump workflow pins jdx/mise-action to v5.5.0.
+
 ## [0.33.0] - 2026-11-18
 
 ### Added
@@ -490,6 +498,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.15.0]: https://github.com/ij5a/subrosa/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/ij5a/subrosa/compare/v0.14.0...v0.14.1
 [0.28.1]: https://github.com/ij5a/subrosa/compare/v0.28.0...v0.28.1
+[0.33.1]: https://github.com/ij5a/subrosa/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/ij5a/subrosa/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/ij5a/subrosa/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/ij5a/subrosa/compare/v0.30.3...v0.31.0
