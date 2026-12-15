@@ -1,4 +1,4 @@
-3ef1e61eafc23a75540c807605a54353feb939e4676eeab8d45c45f57b0ec946  subrosa-v0.33.1-aarch64-apple-darwin.tar.gz
-cde01b2d889c064e07c9576360ec4ddf8ee2adbbc015f76e4f4f4892f38c5b89  subrosa-v0.33.1-aarch64-unknown-linux-musl.tar.gz
-be383b14495734ceeae028f42938ce9ee96f943e4a7a6fcc412988ec3132304d  subrosa-v0.33.1-x86_64-apple-darwin.tar.gz
-cdc4d981f01d137f483f085f7fc6ee6b791904f95c62872b29e22f69e203ef98  subrosa-v0.33.1-x86_64-unknown-linux-musl.tar.gz
+c2a0ff58cd1f1c8c22aa96ba39721a1042bf63902cdd89b77c3e72a0ac0dc262  subrosa-v0.34.0-aarch64-apple-darwin.tar.gz
+f04b6d637d4abe0a5c673ae4d867431dd80dfc8cf2f7880b48e0c9f0767a27f6  subrosa-v0.34.0-aarch64-unknown-linux-musl.tar.gz
+e4cf941e0f7e5f28d3b731fc5de5cfd7821e320b3569663acf364bee8abddacd  subrosa-v0.34.0-x86_64-apple-darwin.tar.gz
+ec53070e1d974dff0a5ce08eb506b0bebbf9367b90cbfd195d170fa45c0e7604  subrosa-v0.34.0-x86_64-unknown-linux-musl.tar.gz
