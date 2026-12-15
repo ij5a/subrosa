@@ -66,6 +66,20 @@ static REDACTIONS: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(|| {
             )
             .unwrap(),
         ),
+        // Requires a quote before the separator, so only JSON-style keys match.
+        // Keeps the rule above from eating the next key name.
+        (
+            "quoted-key",
+            Regex::new(
+                r#"(?i)(?-u:\b)(\w*(?:password|passwd|pwd|secret|token|api[_-]?key|mysql_pwd|access[_-]?key))(?-u:\b)(\\*"\s*[=:]\s*)(\S+)"#,
+            )
+            .unwrap(),
+        ),
+        // Requires a quote before the separator, so a JSON passphrase key matches.
+        (
+            "quoted-passphrase",
+            Regex::new(r#"(?i)(?-u:\b)(\w*pass_?phrase)(?-u:\b)(\\*"[^\S\n]*[=:][^\S\n]*)(.+)"#).unwrap(),
+        ),
     ]
 });
 
@@ -299,6 +313,8 @@ mod tests {
             "passphrase: correct horse battery staple",
             r#"SUBROSA_MIRROR_PASSPHRASE="correct \"horse battery staple\"" subrosa backup"#,
             r#"export SUBROSA_MIRROR_PASSPHRASE='correct \'horse battery staple\''"#,
+            r#"{"SUBROSA_MIRROR_PASSPHRASE": "correct horse battery staple"}"#,
+            r#"{\"mirror_passphrase\": \"correct horse battery staple\"}"#,
         ] {
             let got = redact(line);
             for word in secret.split(' ') {
@@ -398,5 +414,34 @@ mod tests {
             redact("passphrase: ‹redacted› hunter2"),
             "passphrase: ‹re***er2"
         );
+    }
+
+    /// JSON puts a quote between the key and the separator, plain or escaped inside
+    /// a tool call. JSON punctuation after the value stays inside the mask.
+    #[test]
+    fn masks_a_value_after_a_quoted_key() {
+        for (line, want) in [
+            (
+                r#"{"password": "hunter2", "api_key": "sk-live-0123456789"}"#,
+                r#"{"password": "hun***2", "api_key": "sk-***9"}"#,
+            ),
+            (
+                r#"⚙ Bash {"command": "curl -d '{\"password\": \"hunter2\"}' https://x"}"#,
+                r#"⚙ Bash {"command": "curl -d '{\"password\": \"h***\"}' https://x"}"#,
+            ),
+            (r#""password" = "hunter2""#, r#""password" = "hun***er2""#),
+        ] {
+            let got = redact(line);
+            assert_eq!(got, want);
+            assert_eq!(redact(&got), got, "a second pass changed {got}");
+        }
+        let nested = r#"⚙ Bash {"command": "curl -d \"{\\\"password\\\": \\\"NestedEsc99secret\\\"}\" https://x"}"#;
+        let got = redact(nested);
+        assert!(!got.contains("NestedEsc99secret"), "{got}");
+        assert_eq!(redact(&got), got);
+        let glued = r#"⚙ Write {"content": "headers = {\"api_key\": API_KEY}\npassword = \"hunter2secret\"\n"}"#;
+        assert!(!redact(glued).contains("hunter2secret"));
+        let after_phrase = "{\"passphrase\": \"x\"} password:\nhunter2secret";
+        assert!(!redact(after_phrase).contains("hunter2secret"));
     }
 }

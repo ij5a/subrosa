@@ -4,6 +4,13 @@ All notable changes to subrosa are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.1] - 2026-12-15
+
+### Fixed
+
+- Redaction now masks a value after a double-quoted key, so a JSON `"password": "…"` is masked like `password=…`. It works for escaped forms inside a tool call and for passphrase keys.
+- `subrosa ingest --require-complete` applies the current rules to a stored turn before it compares, so most sessions an older version archived still pass. A turn longer than 8,000 characters can still fail and needs the SQLite repair in skills/checkpoint/SKILL.md. Run `subrosa redact --apply` once to mask the turns an older version stored.
+
 ## [0.34.0] - 2026-12-15
 
 ### Changed
@@ -505,6 +512,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.15.0]: https://github.com/ij5a/subrosa/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/ij5a/subrosa/compare/v0.14.0...v0.14.1
 [0.28.1]: https://github.com/ij5a/subrosa/compare/v0.28.0...v0.28.1
+[0.34.1]: https://github.com/ij5a/subrosa/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/ij5a/subrosa/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/ij5a/subrosa/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/ij5a/subrosa/compare/v0.32.0...v0.33.0

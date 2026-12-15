@@ -436,11 +436,13 @@ pub fn ingest_file_report(
         if strict_read {
             let current_text = &rows.last().expect("row just pushed").text;
 
-            // NOTE: a row holding ‹, as an old ‹redacted› marker does even after the record cap cut it, is not
-            // compared, so a rewrite of it goes unseen. Store a raw-line hash if that matters.
-            let changed_archived = archived_texts
-                .get(&i)
-                .is_some_and(|archived| archived != current_text && !archived.contains('‹'));
+            // NOTE: the stored row is re-masked with today's rules before the compare. A row holding ‹, or one the
+            // record cap cut, can still differ, so it is skipped or fails. Store a raw-line hash if that matters.
+            let changed_archived = archived_texts.get(&i).is_some_and(|archived| {
+                archived != current_text
+                    && !archived.contains('‹')
+                    && redact(archived) != current_text.as_str()
+            });
             // A filtered record below the stored high-water mark is a rewrite, not an append.
             let changed_filtered = i <= stored_high_water && !archived_texts.contains_key(&i);
             if changed_archived || changed_filtered {

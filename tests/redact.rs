@@ -257,3 +257,47 @@ fn apply_leaves_no_trace_of_a_masked_value() {
     .unwrap();
     run(&env, &["ingest", "--require-complete", file]);
 }
+
+/// A turn that 0.34.0 stored before today's rules masked it must still pass the
+/// strict check, before and after `redact --apply`.
+#[test]
+fn a_turn_stored_by_an_older_version_passes_the_strict_check() {
+    let env = setup("older");
+    run(&env, &["init"]);
+    let json = r#"{"password": "hunter2", "api_key": "sk-live-0123456789"}"#;
+    let records = [
+        serde_json::json!({"type": "user", "uuid": "o1", "message": {"role": "user", "content": json}}),
+    ];
+    let file = env.projects.join("-tmp-demo").join("older.jsonl");
+    fs::write(
+        &file,
+        records.iter().map(|r| format!("{r}\n")).collect::<String>(),
+    )
+    .unwrap();
+    let file = file.to_str().unwrap();
+    run(&env, &["ingest", file]);
+
+    let conn = Connection::open(env.data.join("memory.db")).unwrap();
+    let text = || -> String {
+        conn.query_row(
+            "SELECT text FROM turns WHERE session_id='older' AND seq=0",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    let masked = text();
+    assert!(!masked.contains("hunter2"), "{masked}");
+
+    // What 0.34.0 stored: the JSON value as written.
+    conn.execute(
+        "UPDATE turns SET text=?1 WHERE session_id='older' AND seq=0",
+        [json],
+    )
+    .unwrap();
+    run(&env, &["ingest", "--require-complete", file]);
+    assert!(run(&env, &["redact", "--apply"]).starts_with("1 turn(s)"));
+    assert_eq!(text(), masked);
+    run(&env, &["ingest", "--require-complete", file]);
+    assert!(run(&env, &["redact"]).starts_with("0 turn(s)"));
+}

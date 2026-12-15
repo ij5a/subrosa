@@ -19,7 +19,7 @@ subrosa masks these high-value secret shapes before storing transcript text:
 - private-key blocks (`-----BEGIN … PRIVATE KEY-----`)
 - AWS access keys (starting with `AKIA` or `ASIA`)
 - `Bearer` tokens
-- labeled secrets like `password=…` or `token: …`
+- labeled secrets like `password=…`, `token: …`, or a JSON `"api_key": "…"`
 
 A masked value keeps up to 3 characters at each end around `***`, so a 7-character secret shows 6 of its characters. A rule masks up to the next space (a `Bearer` token stops at its first character outside `A-Za-z0-9._-`), or to the end of the line for a passphrase, so a short secret with text right after it shows more of itself.
 

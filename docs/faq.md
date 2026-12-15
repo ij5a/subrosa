@@ -39,11 +39,11 @@ An environment variable usually wins over config. `mirror=none` is the exception
 
 ## What gets redacted?
 
-Before storage, subrosa masks private-key blocks, AWS access keys, bearer tokens, and `password=` or `token:` values. Only the secret part is masked, so the rest stays searchable.
+Before storage, subrosa masks private-key blocks, AWS access keys, bearer tokens, and `password=`, `token:`, or JSON `"api_key":` values. Only the secret part is masked, so the rest stays searchable.
 
 A masked value keeps 3 characters at each end, so `1234567890` becomes `123***890`. A value of 5 or 6 characters keeps 2 at each end, and one of 4 or fewer becomes `***`. The middle is always `***`, so the mask hides the exact length. Turns masked by an older version keep `‹redacted›`. A rule masks up to the next space (a `Bearer` token stops at its first character outside `A-Za-z0-9._-`), or to the end of the line for a passphrase, so a short secret with text right after it shows more of itself.
 
-A `passphrase=` line is masked to its end. This covers quoted or unquoted text, `export`, and the config file.
+A `passphrase=` line is masked to its end. This covers quoted or unquoted text, `export`, a JSON key, and the config file.
 
 Original transcripts stay unchanged under `~/.claude/projects`. Full-disk encryption protects them.
 
