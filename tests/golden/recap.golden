@@ -1,5 +1,5 @@
 -tmp-demo · cccc-ddd · 3 prompt(s)
-  #0 2026-03-02 09:00  add a retry to the upload job, api_token=‹redacted› is the staging value and it must stay out of every log line, keep the backoff under 30 seconds, and leave th…
+  #0 2026-03-02 09:00  add a retry to the upload job, api_token=ab***23 is the staging value and it must stay out of every log line, keep the backoff under 30 seconds, and leave the 4…
      → Added a retry with backoff. The 4 tests pass.
   #8 2026-03-02 09:31  why does the nightly build fail
      → The nightly image has no ffmpeg, so the probe step exits 1.

@@ -2224,7 +2224,7 @@ fn the_mirror_passphrase_never_reaches_the_archive() {
         );
     }
     assert_eq!(
-        dump.matches("‹redacted›").count(),
+        dump.matches("***").count(),
         4,
         "every value should be masked:\n{dump}"
     );
@@ -2249,10 +2249,7 @@ fn a_trailing_passphrase_word_does_not_wipe_the_next_block() {
         dump.contains("subrosa backup --force"),
         "the next block was wiped:\n{dump}"
     );
-    assert!(
-        !dump.contains("‹redacted›"),
-        "nothing to mask here:\n{dump}"
-    );
+    assert!(!dump.contains("***"), "nothing to mask here:\n{dump}");
 }
 
 /// A turn is every block joined with "\n", and ingest caps tool blocks before

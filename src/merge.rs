@@ -555,7 +555,7 @@ PRAGMA user_version=1;
         merge_file(&snap).unwrap();
         assert_eq!(
             dump(&conn, "SELECT text FROM turns"),
-            vec!["[Text(\"password=\u{2039}redacted\u{203a}\")]"]
+            vec!["[Text(\"password=hun***er2\")]"]
         );
     }
 

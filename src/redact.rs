@@ -9,31 +9,28 @@ use std::process::ExitCode;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
-use regex::Regex;
+use regex::{Captures, Regex};
 use rusqlite::{OptionalExtension, TransactionBehavior};
 
-static REDACTIONS: LazyLock<Vec<(&'static str, Regex, &'static str)>> = LazyLock::new(|| {
+static REDACTIONS: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(|| {
     vec![
         (
             "private-key",
             Regex::new(
-                r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
+                r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(.*?)-----END [A-Z0-9 ]*PRIVATE KEY-----",
             )
             .unwrap(),
-            "‹redacted-private-key›",
         ),
         (
             "aws-key",
             Regex::new(r"(?:AKIA|ASIA)[0-9A-Z]{16}\b").unwrap(),
-            "‹redacted-aws-key›",
         ),
         (
             "bearer",
-            Regex::new(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{20,}").unwrap(),
-            "Bearer ‹redacted›",
+            Regex::new(r"(?i)\bbearer\s+([A-Za-z0-9._\-]{20,})").unwrap(),
         ),
         // A passphrase may contain spaces, so it has no end this side of the
-        // newline — take the whole rest of the line. Quotes get masked along
+        // newline, so take the whole rest of the line. Quotes inside it get masked
         // with everything else, which is the point: no pattern here tries to
         // find where a quoted value ends. One that did would close on the next
         // opening quote whenever the first is unterminated, and archive the
@@ -53,14 +50,13 @@ static REDACTIONS: LazyLock<Vec<(&'static str, Regex, &'static str)>> = LazyLock
         (
             "passphrase",
             Regex::new(r"(?i)(?-u:\b)(\w*pass_?phrase)(?-u:\b)([^\S\n]*[=:][^\S\n]*)(.+)").unwrap(),
-            "${1}${2}‹redacted›",
         ),
         // The leading \w* is load-bearing: `_` is a word character, so a bare
         // \b never matches inside MYSQL_PASSWORD= or api_token=. The whole key
         // name stays in group 1, so it's still readable.
         //
         // NOTE: one whitespace-delimited value, so `password="two words"`
-        // masks only `"two`. Widening this to understand quoting is what
+        // masks only `two`. Widening this to understand quoting is what
         // opened the leak described above; a real fix needs a shell-aware
         // tokenizer, not a bigger regex.
         (
@@ -69,18 +65,63 @@ static REDACTIONS: LazyLock<Vec<(&'static str, Regex, &'static str)>> = LazyLock
                 r"(?i)(?-u:\b)(\w*(?:password|passwd|pwd|secret|token|api[_-]?key|mysql_pwd|access[_-]?key))(?-u:\b)(\s*[=:]\s*)(\S+)",
             )
             .unwrap(),
-            "${1}${2}‹redacted›",
         ),
     ]
 });
+
+// The secret is the last capture group, or the whole match when a rule has none.
+// The rest of the match, such as a key name or the BEGIN and END lines, stays.
+fn mask_all<'t>(pat: &Regex, text: &'t str) -> Cow<'t, str> {
+    pat.replace_all(text, |c: &Captures| {
+        let (m, s) = (c.get(0).unwrap(), c.get(c.len() - 1).unwrap());
+        let t = m.as_str();
+        format!(
+            "{}{}{}",
+            &t[..s.start() - m.start()],
+            mask(s.as_str()),
+            &t[s.end() - m.start()..]
+        )
+    })
+}
+
+// Keep 3 chars at each end around ***, 2 for a 5-6 char secret, and *** alone
+// for 4 or fewer. The middle never changes, so the mask hides the exact length.
+fn mask(s: &str) -> String {
+    // Quotes and a CR at either end are not part of the secret, so they stay outside the mask.
+    let q = ['"', '\'', '\r'];
+    let lead = s.len() - s.trim_start_matches(q).len();
+    let v = s[lead..].trim_end_matches(q);
+    let c: Vec<char> = v.chars().collect();
+
+    // NOTE: an earlier mask (a 7-char ab***cd) or an old ‹redacted› marker stays, so a re-run changes nothing.
+    // A real secret of that exact shape stays too. Tag masks with a unique marker if that ever matters.
+    if c.is_empty()
+        || (c.len() == 7 && c[2..5] == ['*'; 3])
+        || matches!(
+            v,
+            "‹redacted›" | "‹redacted-aws-key›" | "‹redacted-private-key›"
+        )
+    {
+        return s.to_owned();
+    }
+    let middle = if c.len() <= 4 {
+        "***".to_owned()
+    } else {
+        let k = if c.len() <= 6 { 2 } else { 3 };
+        let head: String = c[..k].iter().collect();
+        let tail: String = c[c.len() - k..].iter().collect();
+        format!("{head}***{tail}")
+    };
+    format!("{}{middle}{}", &s[..lead], &s[lead + v.len()..])
+}
 
 /// Borrows straight through when nothing matches — the overwhelmingly common
 /// case — so clean turns cost zero copies here.
 pub fn redact(text: &str) -> Cow<'_, str> {
     let mut acc = Cow::Borrowed(text);
-    for (_, pat, repl) in REDACTIONS.iter() {
+    for (_, pat) in REDACTIONS.iter() {
         if pat.is_match(&acc) {
-            acc = Cow::Owned(pat.replace_all(&acc, *repl).into_owned());
+            acc = Cow::Owned(mask_all(pat, &acc).into_owned());
         }
     }
     acc
@@ -110,9 +151,9 @@ fn rewrite(apply: bool) -> rusqlite::Result<ExitCode> {
         while let Some(r) = rows.next()? {
             let (id, sid, text): (i64, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?);
             let mut cur: Option<String> = None;
-            for (i, (_, pat, repl)) in REDACTIONS.iter().enumerate() {
+            for (i, (_, pat)) in REDACTIONS.iter().enumerate() {
                 let src = cur.as_deref().unwrap_or(&text);
-                let next = pat.replace_all(src, *repl);
+                let next = mask_all(pat, src);
                 if next != src {
                     per_rule[i] += 1;
                     cur = Some(next.into_owned());
@@ -129,7 +170,7 @@ fn rewrite(apply: bool) -> rusqlite::Result<ExitCode> {
         "{} turn(s) hold text that today's rules mask",
         changes.len()
     );
-    for ((name, _, _), n) in REDACTIONS.iter().zip(&per_rule) {
+    for ((name, _), n) in REDACTIONS.iter().zip(&per_rule) {
         println!("  {name}: {n}");
     }
     for (sid, n) in &per_session {
@@ -220,31 +261,22 @@ mod tests {
 
     #[test]
     fn masks_common_secret_shapes() {
-        assert_eq!(
-            redact("key AKIAIOSFODNN7EXAMPLE ok"),
-            "key ‹redacted-aws-key› ok"
-        );
-        assert_eq!(redact("password=hunter2 rest"), "password=‹redacted› rest");
+        assert_eq!(redact("key AKIAIOSFODNN7EXAMPLE ok"), "key AKI***PLE ok");
+        assert_eq!(redact("password=hunter2 rest"), "password=hun***er2 rest");
         assert_eq!(
             redact("Authorization: Bearer abcdefghijklmnopqrstu.vwxyz"),
-            "Authorization: Bearer ‹redacted›"
+            "Authorization: Bearer abc***xyz"
         );
         let pem = "-----BEGIN RSA PRIVATE KEY-----\nzzz\n-----END RSA PRIVATE KEY-----";
-        assert_eq!(redact(pem), "‹redacted-private-key›");
+        assert_eq!(redact(pem), pem.replace("\nzzz\n", "\nz***z\n"));
     }
 
     /// A key glued to a word character on its left is still a key. The right
     /// side keeps its boundary, so plain words and longer runs stay.
     #[test]
     fn masks_an_aws_key_with_no_boundary_before_it() {
-        assert_eq!(
-            redact("id AAKIAIOSFODNN7EXAMPLE ok"),
-            "id A‹redacted-aws-key› ok"
-        );
-        assert_eq!(
-            redact("csv\\nAKIAIOSFODNN7EXAMPLE"),
-            "csv\\n‹redacted-aws-key›"
-        );
+        assert_eq!(redact("id AAKIAIOSFODNN7EXAMPLE ok"), "id AAKI***PLE ok");
+        assert_eq!(redact("csv\\nAKIAIOSFODNN7EXAMPLE"), "csv\\nAKI***PLE");
         for s in ["MALAYSIA EURASIA ASIAPACIFIC", "AKIAIOSFODNN7EXAMPLEX"] {
             assert_eq!(redact(s), s);
         }
@@ -254,8 +286,8 @@ mod tests {
     /// Two things make these match: `_` is a word character, so the pattern
     /// has to allow a prefix before the keyword; and a passphrase may contain
     /// spaces, so a value pattern that stops at the first one leaks the rest.
-    /// Quoted shapes come out fully masked, quotes included — nothing here
-    /// tries to work out where a quoted value ends.
+    /// Quoted shapes are masked to the end of the line. A quote at either end stays
+    /// outside the mask, and nothing here tries to work out where a quoted value ends.
     #[test]
     fn masks_its_own_passphrase() {
         let secret = "correct horse battery staple";
@@ -272,9 +304,10 @@ mod tests {
             for word in secret.split(' ') {
                 assert!(!got.contains(word), "leaked {word:?} from {line:?}: {got}");
             }
+            let (_, rest) = got.rsplit_once("***").expect("the value should be masked");
             assert!(
-                got.ends_with("‹redacted›") && !got.contains('"') && !got.contains('\''),
-                "the value should be masked to end of line, quotes included: {got}"
+                rest.trim_end_matches(['"', '\'']).chars().count() <= 3,
+                "the value should be masked to end of line: {got}"
             );
         }
         assert!(!redact("export MYSQL_PASSWORD=hunter2").contains("hunter2"));
@@ -326,11 +359,11 @@ mod tests {
     fn generic_keys_take_one_value_and_leave_the_sentence() {
         assert_eq!(
             redact("token: abc123 and then we deployed the service"),
-            "token: ‹redacted› and then we deployed the service"
+            "token: ab***23 and then we deployed the service"
         );
         assert_eq!(
             redact("password=\"hunter 2\" rest"),
-            "password=‹redacted› 2\" rest"
+            "password=\"hu***er 2\" rest"
         );
     }
 
@@ -338,5 +371,32 @@ mod tests {
     fn leaves_prose_alone() {
         let s = "the token bucket algorithm rate-limits requests";
         assert_eq!(redact(s), s); // "token" without =/: value attached stays
+    }
+
+    /// The 3 length bands, chars not bytes, quotes and a CR kept outside the mask, and a
+    /// second pass that changes nothing. Only an exact old ‹redacted› marker is left as is.
+    #[test]
+    fn masks_keep_the_ends_and_a_second_pass_changes_nothing() {
+        for (value, want) in [
+            ("abcd", "***"),
+            ("foobar", "fo***ar"),
+            ("1234567890", "123***890"),
+            ("pässwörd1", "päs***rd1"),
+            ("\"abcd\"", "\"***\""),
+        ] {
+            let input = format!("token={value}");
+            let got = redact(&input);
+            assert_eq!(got, format!("token={want}"));
+            assert_eq!(redact(&got), got, "a second pass changed {got}");
+        }
+        assert_eq!(
+            redact("password=‹redacted› rest"),
+            "password=‹redacted› rest"
+        );
+        assert_eq!(redact("passphrase: abcd\r"), "passphrase: ***\r");
+        assert_eq!(
+            redact("passphrase: ‹redacted› hunter2"),
+            "passphrase: ‹re***er2"
+        );
     }
 }

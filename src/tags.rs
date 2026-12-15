@@ -49,6 +49,15 @@ fn term_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"[A-Za-z0-9][A-Za-z0-9._-]*").unwrap())
 }
 
+// NOTE: a mask like hun***er2 is dropped whole, or its fragments pass as identifiers. Both sides need a
+// letter or digit, so ***bold*** stays but ab$***cd keeps its fragments. A unique mask marker would fix that.
+fn mask_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"[A-Za-z0-9._-]*[A-Za-z0-9]\*\*\*[A-Za-z0-9][A-Za-z0-9._-]*").unwrap()
+    })
+}
+
 /// Display order across namespaces: tools first, then extensions, then topics.
 /// Rank orders within a namespace; this orders between them.
 pub(crate) fn ns_order(ns: &str) -> u8 {
@@ -74,6 +83,8 @@ fn trim_punct(s: &str) -> &str {
 /// Derive the `(ns, "ns:value", rank)` rows for one session's combined text.
 /// Pure and deterministic — every collection has a total-ordered sort.
 fn derive_from_text(text: &str) -> Vec<(&'static str, String, i64)> {
+    let stripped = mask_re().replace_all(text, " ");
+    let text: &str = &stripped;
     let mut out: Vec<(&'static str, String, i64)> = Vec::new();
 
     // tool: unique names from the ⚙ marker, alphabetical, cap 12.
@@ -230,7 +241,7 @@ mod tests {
         // ranked by frequency (cache-prod appears twice) then first-seen.
         let text = "\u{2699} Bash ran\n\
                     \u{2699} Read opened auth.ts\n\
-                    cache-prod rollout cache-prod TICKET-123 password=\u{2039}redacted\u{203a}";
+                    cache-prod rollout cache-prod TICKET-123 password=\u{2039}redacted\u{203a} token=AKI***PLE";
         let got = derive_from_text(text);
         assert_eq!(
             got,
@@ -246,7 +257,7 @@ mod tests {
                 ("topic", "topic:password".to_string(), 5),
             ]
         );
-        // The redaction sentinel never becomes a topic.
+        // Neither an old sentinel nor a new mask becomes a topic.
         assert!(!got.iter().any(|(_, t, _)| t == "topic:redacted"));
     }
 
@@ -254,5 +265,18 @@ mod tests {
     fn derive_from_text_empty_when_nothing_distinctive() {
         // No tool marker, no allowed ext, no anchor-grade term.
         assert!(derive_from_text("ok did the run go").is_empty());
+    }
+
+    #[test]
+    fn markdown_bold_stays_a_topic_and_a_bare_mask_mints_nothing() {
+        let got = derive_from_text("***kubernetes***");
+        assert!(
+            got.iter().any(|(_, t, _)| t == "topic:kubernetes"),
+            "{got:?}"
+        );
+        assert!(derive_from_text("token=***").is_empty());
+        assert!(derive_from_text("Restart ***cache-prod***.")
+            .iter()
+            .any(|(_, t, _)| t == "topic:cache-prod"));
     }
 }

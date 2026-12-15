@@ -21,6 +21,8 @@ subrosa masks these high-value secret shapes before storing transcript text:
 - `Bearer` tokens
 - labeled secrets like `password=…` or `token: …`
 
+A masked value keeps up to 3 characters at each end around `***`, so a 7-character secret shows 6 of its characters. A rule masks up to the next space (a `Bearer` token stops at its first character outside `A-Za-z0-9._-`), or to the end of the line for a passphrase, so a short secret with text right after it shows more of itself.
+
 This is best-effort pattern matching, **not** full cleanup. Secrets outside these shapes, such as a GitHub `ghp_…` token, an `sk-…` key, or a bare JWT, stay as written. Treat the local archive as sensitive; it can contain anything from your transcripts.
 
 A few more things worth knowing:

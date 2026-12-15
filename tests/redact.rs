@@ -179,10 +179,10 @@ fn apply_leaves_no_trace_of_a_masked_value() {
     }
     assert_eq!(
         text_of(&conn, password_id),
-        "login with password=‹redacted› then continue"
+        "login with password=Zq9***D60 then continue"
     );
-    assert_eq!(text_of(&conn, phrase_id), "passphrase: ‹redacted›");
-    assert_eq!(text_of(&conn, aws_id), "id A‹redacted-aws-key› ok");
+    assert_eq!(text_of(&conn, phrase_id), "passphrase: lor***c51");
+    assert_eq!(text_of(&conn, aws_id), "id AAKI***PLE ok");
     assert_eq!(text_of(&conn, control_id), control_turn);
     assert_eq!(index_hits(&conn), [0; 6], "old values still match");
     for table in ["turns_fts", "turns_fts_tri"] {
@@ -247,4 +247,13 @@ fn apply_leaves_no_trace_of_a_masked_value() {
         1
     );
     assert_eq!(s9(&conn), masked);
+
+    // A row stored before the *** mask holds ‹redacted›. A strict re-read must
+    // still pass, or the checkpoint skills leave the session queued for good.
+    conn.execute(
+        "UPDATE turns SET text='deploy with password=‹redacted› now' WHERE session_id='s9'",
+        [],
+    )
+    .unwrap();
+    run(&env, &["ingest", "--require-complete", file]);
 }

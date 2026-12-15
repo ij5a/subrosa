@@ -4,6 +4,13 @@ All notable changes to subrosa are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-15
+
+### Changed
+
+- A masked secret now keeps 3 characters at each end around `***`, so `1234567890` is stored as `123***890`. A secret of 5 or 6 characters keeps 2 at each end, and one of 4 or fewer becomes `***`. A private-key block keeps its BEGIN and END lines. Turns masked by an older version keep `‹redacted›`.
+- Bump 19 crates, including serde off the yanked 1.0.229, and pin jdx/mise-action v5.6.1 and peter-evans/create-pull-request v8.1.4.
+
 ## [0.33.1] - 2026-12-03
 
 ### Changed
@@ -498,6 +505,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.15.0]: https://github.com/ij5a/subrosa/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/ij5a/subrosa/compare/v0.14.0...v0.14.1
 [0.28.1]: https://github.com/ij5a/subrosa/compare/v0.28.0...v0.28.1
+[0.34.0]: https://github.com/ij5a/subrosa/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/ij5a/subrosa/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/ij5a/subrosa/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/ij5a/subrosa/compare/v0.31.0...v0.32.0

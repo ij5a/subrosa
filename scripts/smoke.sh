@@ -62,7 +62,7 @@ echo "$DUMP" | grep -q xyzzycontrol || fail "control word missing — turn was n
 for w in notarealpw123 zzalpha zzbravo zzcharlie zzdelta; do
   if echo "$DUMP" | grep -q "$w"; then fail "secret '$w' reached the archive — redaction broke"; fi
 done
-echo "$DUMP" | grep -q 'redacted' || fail "no redaction marker in the stored turn"
+echo "$DUMP" | grep -qF 'password=not***123' || fail "no redaction marker in the stored turn"
 echo "smoke: pipeline + redaction ok"
 
 # --- semantic search with no model on disk ---

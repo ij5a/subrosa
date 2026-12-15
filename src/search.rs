@@ -1276,7 +1276,7 @@ mod tests {
         assert_eq!(
             out,
             "Represent this sentence for searching relevant passages: \
-             password=‹redacted› failover"
+             password=hun***er2 failover"
         );
         assert!(!out.contains("hunter2"));
         assert!(out.starts_with(embed::QUERY_PREFIX));
