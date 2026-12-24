@@ -4,6 +4,14 @@ All notable changes to subrosa are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.2] - 2026-12-24
+
+### Changed
+
+- rusqlite moves to 0.44, which bundles SQLite 3.55.0. An archive written by this version still opens in 0.34.1.
+- 9 other locked crates move to their latest versions. All of them still build on Rust 1.89.
+- CI pins jdx/mise-action to v5.7.0 and dtolnay/rust-toolchain to its latest v1 commit.
+
 ## [0.34.1] - 2026-12-15
 
 ### Fixed
@@ -512,6 +520,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.15.0]: https://github.com/ij5a/subrosa/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/ij5a/subrosa/compare/v0.14.0...v0.14.1
 [0.28.1]: https://github.com/ij5a/subrosa/compare/v0.28.0...v0.28.1
+[0.34.2]: https://github.com/ij5a/subrosa/compare/v0.34.1...v0.34.2
 [0.34.1]: https://github.com/ij5a/subrosa/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/ij5a/subrosa/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/ij5a/subrosa/compare/v0.33.0...v0.33.1
