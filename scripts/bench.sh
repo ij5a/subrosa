@@ -9,6 +9,10 @@ SESSIONS="${BENCH_SESSIONS:-200}"
 TURNS="${BENCH_TURNS:-250}"
 
 command -v hyperfine >/dev/null 2>&1 || { echo "bench: hyperfine not installed"; exit 1; }
+
+# hyperfine 2 runs commands without a shell by default; the pipes below need one.
+hyperfine() { command hyperfine --shell=default "$@"; }
+
 [ -x "$BIN" ] || { echo "bench: binary not found at $BIN (cargo build --release first)"; exit 1; }
 BIN="$(cd "$(dirname "$BIN")" && pwd)/$(basename "$BIN")"
 
